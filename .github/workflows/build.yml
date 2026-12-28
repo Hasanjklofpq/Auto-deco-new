@@ -1,0 +1,379 @@
+name: Build GB Decos
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - { name: Windows,   os: windows-latest }
+          - { name: Android32, os: ubuntu-latest, target: Android32 }
+          - { name: Android64, os: ubuntu-latest, target: Android64 }
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create mod files
+        shell: bash
+        run: |
+          mkdir -p src
+          cat > mod.json <<'GB_END'
+          {
+              "geode": "6.2.0",
+              "gd": { "win": "2.2091", "android": "2.2091" },
+              "id": "gb.decos",
+              "name": "GB Decos",
+              "version": "v1.0.0",
+              "developer": "GB",
+              "description": "14 purple and yellow decoration styles for the editor.",
+              "settings": {
+                  "size": { "type": "int", "name": "Size (%)", "default": 90, "min": 30, "max": 400 },
+                  "block-id": { "type": "int", "name": "Square object ID", "description": "The plain square the decos are built from.", "default": 211, "min": 1 }
+              }
+          }
+          GB_END
+          cat > CMakeLists.txt <<'GB_END'
+          cmake_minimum_required(VERSION 3.21)
+          set(CMAKE_CXX_STANDARD 23)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+          project(GBDecos VERSION 1.0.0)
+          add_library(${PROJECT_NAME} SHARED src/main.cpp)
+          if (NOT DEFINED ENV{GEODE_SDK})
+              message(FATAL_ERROR "GEODE_SDK is not set")
+          endif()
+          add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+          setup_geode_mod(${PROJECT_NAME})
+          GB_END
+          cat > about.md <<'GB_END'
+          # GB Decos
+
+          Open the editor and tap **Deco**.
+          GB_END
+          cat > src/main.cpp <<'GB_END'
+          #include <Geode/Geode.hpp>
+          #include <Geode/modify/EditorUI.hpp>
+          #include <cmath>
+
+          using namespace geode::prelude;
+
+          struct Seg { float x1, y1, x2, y2, w; int yellow; };
+          struct Style { char const* name; std::vector<Seg> segs; };
+
+          static std::vector<Style> const STYLES = {
+              { "Spike", {
+                  {50.0f,8.0f,94.0f,92.0f,6.0f,1},
+                  {94.0f,92.0f,6.0f,92.0f,6.0f,1},
+                  {6.0f,92.0f,50.0f,8.0f,6.0f,1},
+                  {50.0f,30.0f,76.0f,80.0f,6.0f,0},
+                  {76.0f,80.0f,24.0f,80.0f,6.0f,0},
+                  {24.0f,80.0f,50.0f,30.0f,6.0f,0},
+                  {50.0f,45.0f,50.0f,72.0f,6.0f,1},
+              } },
+              { "Block", {
+                  {8.0f,8.0f,92.0f,8.0f,8.0f,1},
+                  {92.0f,8.0f,92.0f,92.0f,8.0f,1},
+                  {92.0f,92.0f,8.0f,92.0f,8.0f,1},
+                  {8.0f,92.0f,8.0f,8.0f,8.0f,1},
+                  {26.0f,26.0f,74.0f,26.0f,6.0f,0},
+                  {74.0f,26.0f,74.0f,74.0f,6.0f,0},
+                  {74.0f,74.0f,26.0f,74.0f,6.0f,0},
+                  {26.0f,74.0f,26.0f,26.0f,6.0f,0},
+                  {43.0f,50.0f,57.0f,50.0f,14.0f,1},
+              } },
+              { "Gem", {
+                  {50.0f,4.0f,92.0f,38.0f,6.0f,1},
+                  {92.0f,38.0f,50.0f,96.0f,6.0f,1},
+                  {50.0f,96.0f,8.0f,38.0f,6.0f,1},
+                  {8.0f,38.0f,50.0f,4.0f,6.0f,1},
+                  {8.0f,38.0f,92.0f,38.0f,4.0f,0},
+                  {50.0f,4.0f,34.0f,38.0f,4.0f,0},
+                  {50.0f,4.0f,66.0f,38.0f,4.0f,0},
+                  {34.0f,38.0f,50.0f,96.0f,4.0f,0},
+                  {66.0f,38.0f,50.0f,96.0f,4.0f,0},
+              } },
+              { "Burst", {
+                  {72.0f,50.0f,96.0f,50.0f,5.0f,0},
+                  {65.6f,65.6f,82.5f,82.5f,5.0f,1},
+                  {50.0f,72.0f,50.0f,96.0f,5.0f,0},
+                  {34.4f,65.6f,17.5f,82.5f,5.0f,1},
+                  {28.0f,50.0f,4.0f,50.0f,5.0f,0},
+                  {34.4f,34.4f,17.5f,17.5f,5.0f,1},
+                  {50.0f,28.0f,50.0f,4.0f,5.0f,0},
+                  {65.6f,34.4f,82.5f,17.5f,5.0f,1},
+                  {62.0f,50.0f,58.5f,58.5f,5.0f,1},
+                  {58.5f,58.5f,50.0f,62.0f,5.0f,1},
+                  {50.0f,62.0f,41.5f,58.5f,5.0f,1},
+                  {41.5f,58.5f,38.0f,50.0f,5.0f,1},
+                  {38.0f,50.0f,41.5f,41.5f,5.0f,1},
+                  {41.5f,41.5f,50.0f,38.0f,5.0f,1},
+                  {50.0f,38.0f,58.5f,41.5f,5.0f,1},
+                  {58.5f,41.5f,62.0f,50.0f,5.0f,1},
+              } },
+              { "Orb", {
+                  {92.0f,50.0f,88.8f,66.1f,5.0f,0},
+                  {88.8f,66.1f,79.7f,79.7f,5.0f,0},
+                  {79.7f,79.7f,66.1f,88.8f,5.0f,0},
+                  {66.1f,88.8f,50.0f,92.0f,5.0f,0},
+                  {50.0f,92.0f,33.9f,88.8f,5.0f,0},
+                  {33.9f,88.8f,20.3f,79.7f,5.0f,0},
+                  {20.3f,79.7f,11.2f,66.1f,5.0f,0},
+                  {11.2f,66.1f,8.0f,50.0f,5.0f,0},
+                  {8.0f,50.0f,11.2f,33.9f,5.0f,0},
+                  {11.2f,33.9f,20.3f,20.3f,5.0f,0},
+                  {20.3f,20.3f,33.9f,11.2f,5.0f,0},
+                  {33.9f,11.2f,50.0f,8.0f,5.0f,0},
+                  {50.0f,8.0f,66.1f,11.2f,5.0f,0},
+                  {66.1f,11.2f,79.7f,20.3f,5.0f,0},
+                  {79.7f,20.3f,88.8f,33.9f,5.0f,0},
+                  {88.8f,33.9f,92.0f,50.0f,5.0f,0},
+                  {78.0f,50.0f,74.2f,64.0f,9.0f,1},
+                  {74.2f,64.0f,64.0f,74.2f,9.0f,1},
+                  {64.0f,74.2f,50.0f,78.0f,9.0f,1},
+                  {50.0f,78.0f,36.0f,74.2f,9.0f,1},
+                  {36.0f,74.2f,25.8f,64.0f,9.0f,1},
+                  {25.8f,64.0f,22.0f,50.0f,9.0f,1},
+                  {22.0f,50.0f,25.8f,36.0f,9.0f,1},
+                  {25.8f,36.0f,36.0f,25.8f,9.0f,1},
+                  {36.0f,25.8f,50.0f,22.0f,9.0f,1},
+                  {50.0f,22.0f,64.0f,25.8f,9.0f,1},
+                  {64.0f,25.8f,74.2f,36.0f,9.0f,1},
+                  {74.2f,36.0f,78.0f,50.0f,9.0f,1},
+                  {40.0f,45.0f,50.0f,45.0f,10.0f,1},
+              } },
+              { "Circuit", {
+                  {6.0f,6.0f,94.0f,6.0f,5.0f,0},
+                  {94.0f,6.0f,94.0f,94.0f,5.0f,0},
+                  {94.0f,94.0f,6.0f,94.0f,5.0f,0},
+                  {6.0f,94.0f,6.0f,6.0f,5.0f,0},
+                  {20.0f,30.0f,50.0f,30.0f,5.0f,1},
+                  {50.0f,30.0f,50.0f,70.0f,5.0f,1},
+                  {50.0f,70.0f,80.0f,70.0f,5.0f,1},
+                  {50.0f,30.0f,50.0f,18.0f,5.0f,1},
+                  {30.0f,70.0f,30.0f,84.0f,5.0f,1},
+                  {15.0f,30.0f,25.0f,30.0f,10.0f,1},
+                  {75.0f,70.0f,85.0f,70.0f,10.0f,0},
+              } },
+              { "Arrow", {
+                  {50.0f,8.0f,92.0f,50.0f,6.0f,1},
+                  {92.0f,50.0f,66.0f,50.0f,6.0f,1},
+                  {66.0f,50.0f,66.0f,92.0f,6.0f,1},
+                  {66.0f,92.0f,34.0f,92.0f,6.0f,1},
+                  {34.0f,92.0f,34.0f,50.0f,6.0f,1},
+                  {34.0f,50.0f,8.0f,50.0f,6.0f,1},
+                  {8.0f,50.0f,50.0f,8.0f,6.0f,1},
+              } },
+              { "Pad", {
+                  {8.0f,81.0f,92.0f,81.0f,18.0f,0},
+                  {30.0f,63.0f,70.0f,63.0f,14.0f,1},
+                  {8.0f,94.0f,92.0f,94.0f,4.0f,1},
+              } },
+              { "Diamond", {
+                  {50.0f,94.0f,6.0f,50.0f,7.0f,0},
+                  {6.0f,50.0f,50.0f,6.0f,7.0f,0},
+                  {50.0f,6.0f,94.0f,50.0f,7.0f,0},
+                  {94.0f,50.0f,50.0f,94.0f,7.0f,0},
+                  {50.0f,74.0f,26.0f,50.0f,7.0f,1},
+                  {26.0f,50.0f,50.0f,26.0f,7.0f,1},
+                  {50.0f,26.0f,74.0f,50.0f,7.0f,1},
+                  {74.0f,50.0f,50.0f,74.0f,7.0f,1},
+              } },
+              { "Star", {
+                  {50.0f,4.0f,61.8f,33.8f,5.0f,1},
+                  {61.8f,33.8f,93.7f,35.8f,5.0f,1},
+                  {93.7f,35.8f,69.0f,56.2f,5.0f,1},
+                  {69.0f,56.2f,77.0f,87.2f,5.0f,1},
+                  {77.0f,87.2f,50.0f,70.0f,5.0f,1},
+                  {50.0f,70.0f,23.0f,87.2f,5.0f,1},
+                  {23.0f,87.2f,31.0f,56.2f,5.0f,1},
+                  {31.0f,56.2f,6.3f,35.8f,5.0f,1},
+                  {6.3f,35.8f,38.2f,33.8f,5.0f,1},
+                  {38.2f,33.8f,50.0f,4.0f,5.0f,1},
+                  {50.0f,39.0f,60.5f,46.6f,5.0f,0},
+                  {60.5f,46.6f,56.5f,58.9f,5.0f,0},
+                  {56.5f,58.9f,43.5f,58.9f,5.0f,0},
+                  {43.5f,58.9f,39.5f,46.6f,5.0f,0},
+                  {39.5f,46.6f,50.0f,39.0f,5.0f,0},
+              } },
+              { "Cross", {
+                  {15.0f,15.0f,85.0f,85.0f,12.0f,0},
+                  {85.0f,15.0f,15.0f,85.0f,12.0f,1},
+              } },
+              { "Hexagon", {
+                  {94.0f,50.0f,72.0f,88.1f,7.0f,0},
+                  {72.0f,88.1f,28.0f,88.1f,7.0f,0},
+                  {28.0f,88.1f,6.0f,50.0f,7.0f,0},
+                  {6.0f,50.0f,28.0f,11.9f,7.0f,0},
+                  {28.0f,11.9f,72.0f,11.9f,7.0f,0},
+                  {72.0f,11.9f,94.0f,50.0f,7.0f,0},
+                  {76.0f,50.0f,63.0f,72.5f,5.0f,1},
+                  {63.0f,72.5f,37.0f,72.5f,5.0f,1},
+                  {37.0f,72.5f,24.0f,50.0f,5.0f,1},
+                  {24.0f,50.0f,37.0f,27.5f,5.0f,1},
+                  {37.0f,27.5f,63.0f,27.5f,5.0f,1},
+                  {63.0f,27.5f,76.0f,50.0f,5.0f,1},
+                  {76.0f,50.0f,94.0f,50.0f,3.0f,0},
+                  {63.0f,72.5f,72.0f,88.1f,3.0f,1},
+                  {37.0f,72.5f,28.0f,88.1f,3.0f,0},
+                  {24.0f,50.0f,6.0f,50.0f,3.0f,1},
+                  {37.0f,27.5f,28.0f,11.9f,3.0f,0},
+                  {63.0f,27.5f,72.0f,11.9f,3.0f,1},
+              } },
+              { "Crown", {
+                  {12.0f,80.0f,8.0f,28.0f,6.0f,1},
+                  {8.0f,28.0f,32.0f,52.0f,6.0f,1},
+                  {32.0f,52.0f,50.0f,18.0f,6.0f,1},
+                  {50.0f,18.0f,68.0f,52.0f,6.0f,1},
+                  {68.0f,52.0f,92.0f,28.0f,6.0f,1},
+                  {92.0f,28.0f,88.0f,80.0f,6.0f,1},
+                  {88.0f,80.0f,12.0f,80.0f,6.0f,1},
+                  {12.0f,90.0f,88.0f,90.0f,8.0f,0},
+              } },
+              { "Bolt", {
+                  {60.0f,4.0f,20.0f,56.0f,6.0f,1},
+                  {20.0f,56.0f,46.0f,56.0f,6.0f,1},
+                  {46.0f,56.0f,36.0f,96.0f,6.0f,1},
+                  {36.0f,96.0f,82.0f,40.0f,6.0f,1},
+                  {82.0f,40.0f,54.0f,40.0f,6.0f,1},
+                  {54.0f,40.0f,68.0f,4.0f,6.0f,1},
+                  {68.0f,4.0f,60.0f,4.0f,6.0f,1},
+              } },
+          };
+
+          // Builds a style out of stretched square pieces around the middle of the screen
+          static void place(EditorUI* ui, Style const& style) {
+              auto editor = ui->m_editorLayer;
+              auto win = CCDirector::get()->getWinSize();
+              auto center = editor->m_objectLayer->convertToNodeSpace({ win.width / 2, win.height / 2 });
+              auto id = Mod::get()->getSettingValue<int64_t>("block-id");
+              float size = Mod::get()->getSettingValue<int64_t>("size") / 100.f;
+
+              std::string objects;
+              for (auto const& s : style.segs) {
+                  float dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+                  float x = center.x + ((s.x1 + s.x2) / 2 - 50) * size;
+                  float y = center.y - 90 + (50 - (s.y1 + s.y2) / 2) * size;
+                  float angle = std::atan2(dy, dx) * 180.f / 3.14159265f;
+                  objects += fmt::format(
+                      "1,{},2,{:.2f},3,{:.2f},6,{:.2f},128,{:.3f},129,{:.3f},21,1011,41,1,43,{};",
+                      id, x, y, angle,
+                      std::hypot(dx, dy) * size / 30, s.w * size / 30,
+                      s.yellow ? "52a0.95a1a1a0" : "-90a0.65a1a1a0"
+                  );
+              }
+              editor->createObjectsFromString(objects, false, false);
+          }
+
+          class DecoPopup : public Popup {
+          protected:
+              EditorUI* m_ui = nullptr;
+
+              bool init(EditorUI* ui) {
+                  if (!Popup::init(380.f, 240.f)) return false;
+                  m_ui = ui;
+                  this->setTitle("GB Decos");
+                  for (size_t i = 0; i < STYLES.size(); i++) {
+                      auto spr = ButtonSprite::create(STYLES[i].name);
+                      spr->setScale(.55f);
+                      auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(DecoPopup::onStyle));
+                      btn->setTag(static_cast<int>(i));
+                      btn->setPosition({ 70.f + (i % 3) * 120.f, 180.f - (i / 3) * 38.f });
+                      m_buttonMenu->addChild(btn);
+                  }
+                  return true;
+              }
+
+              void onStyle(CCObject* sender) {
+                  place(m_ui, STYLES[sender->getTag()]);
+                  this->onClose(nullptr);
+              }
+
+          public:
+              static DecoPopup* create(EditorUI* ui) {
+                  auto ret = new DecoPopup();
+                  if (ret->init(ui)) {
+                      ret->autorelease();
+                      return ret;
+                  }
+                  delete ret;
+                  return nullptr;
+              }
+          };
+
+          class $modify(DecoEditorUI, EditorUI) {
+              bool init(LevelEditorLayer* editor) {
+                  if (!EditorUI::init(editor)) return false;
+                  auto menu = this->getChildByID("undo-menu");
+                  if (!menu) return true;
+
+                  auto spr = ButtonSprite::create("Deco");
+                  spr->setScale(.5f);
+                  auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(DecoEditorUI::onDeco));
+                  btn->setID("deco-button"_spr);
+                  menu->addChild(btn);
+                  menu->updateLayout();
+                  return true;
+              }
+
+              void onDeco(CCObject*) { DecoPopup::create(this)->show(); }
+          };
+          GB_END
+          base64 -d > logo.png <<'GB_END'
+          iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAMAAAC8EZcfAAABgFBMVEWiayiiWdqUckd3UpogEDfo1GBkLJ1SNXLUsFTbnvP2y/vF
+          a+7foSZrOheBV6NxUUwTCTViUZ4NClt3U5uCO7Swl1QqGEP69KI4G1pzLXpKJ2VrTjTDfSIaCi/wxBsaCi90UZi3kzu8guptZ3KZ
+          X65+RMOcYLxfP4F4LcL/5/83IVP/AP8AAP8AVQBGLmSEL8uleNIuF0kkEjkcDDFLJHAAAABEG2xUNTV0N7EgDjexaO/11zFHKU07
+          IVFXKIj0105HKjfwyDW5dPKPR8zPh/E6Ijj3522pWelWNUrqtytqRTM9GWNoNZTkqCePZjGWVs7VlvPIePDsyEwbDDGHO8vimhr6
+          4y/mphvSmCv341PclRweEDSRVRv883BqRUqqZ9eLWiemWNbnpvVnQ4hjOi/KqE/rtxt7N8KudyyGR7btt/h3VTN5Q63VpTR3RRmG
+          ShhiLJO1lkvTtlaqiElqSI2aVePHiCiNVrX89oxYOHe1hTXlmfXXixvt2GhkPUz364fYetnRAAAAgHRSTlP///9iYv//Y///////
+          /2X/FhQH5v//ZP/1Cvr//8//pKT//wYW//9l/wObAQEDsf8R/v7+/gD////+///+/v///////////////////////////2X/////
+          /////v/////////+/////////////////////2X//////v///////3HePDIAACRWSURBVHjarZ2LQxrJsvCBBBZXPZqHu9kk+949
+          33l8937fwDgMyPAa3gwMEF0xqIhKhIBG4ESjhuRfv1XdPTM9w5Dk7LmViLx2+VHVVV1d013xbM7Jbw/w9sGDB/cc8hcqcAf//OUv
+          xhNugm+6x27s8i9TyH185h58GP3MeRrPHB6+8d5Pjx49OvnPRTvRUJ6C3CyQgEbf+uine4j34DOA8Pp/Id3JjSKEwqHwl4n1vlA0
+          Gg25PM+/2SntkBASFPHm5OSne/OINsB//rq5fg/oxJDLJ0Txs6lYz4Wi8CYhFCV/QmHypUICvLfdbpN74VCbCv0P2vCcKQYh3MGX
+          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
